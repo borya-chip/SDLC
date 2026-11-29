@@ -1,0 +1,20 @@
+' Общее оформление диаграмм CarKeeper (ADR-0006): чёрно-белая печать, раскладка без Graphviz
+!pragma layout smetana
+skinparam dpi 200
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 12
+skinparam ArrowColor black
+skinparam roundCorner 12
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam ActorStyle stick
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}

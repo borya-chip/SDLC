@@ -1,0 +1,28 @@
+# REQ-BUILD-001: сборка и тесты при каждом push и pull request; REQ-MAINT-001: порог покрытия JaCoCo
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Сборка, тесты и проверка покрытия
+        run: mvn -B verify
+      - name: Контрольные примеры таблицы Б.2 SRS
+        run: java -cp maintenance-core/target/classes by.bsuir.carkeeper.core.ProofOfConcept
+      - name: Отчёты JaCoCo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco
+          path: '*/target/site/jacoco/'

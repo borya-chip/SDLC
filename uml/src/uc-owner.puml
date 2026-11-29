@@ -1,0 +1,63 @@
+@startuml uc-owner
+!include _style.iuml
+skinparam roundCorner 0
+mainframe use case **UCD-01** CarKeeper 1.0 – обслуживание автомобиля владельцем
+left to right direction
+
+actor "Владелец автомобиля\n<size:10>Ведёт гараж, пробег, план ТО</size>\n<size:10>и журнал, смотрит расходы</size>" as Owner
+
+rectangle "CarKeeper" {
+  usecase "UC-03\nВести гараж\n<size:10>Добавить, изменить, в архив</size>" as UC03
+  usecase "UC-05\nВнести показание пробега\n<size:10>С проверкой показания</size>" as UC05
+  usecase "UC-07\nНастроить план ТО\n<size:10>Интервалы, свои работы</size>" as UC07
+  usecase "UC-09\nВнести запись обслуживания\n<size:10>Работы, расходники, стоимость</size>" as UC09
+  usecase "UC-08\nПросмотреть панель и план\n<size:10>Статусы цветом и текстом</size>" as UC08
+  usecase "UC-15\nРаботать с уведомлениями\n<size:10>Счётчик непрочитанных</size>" as UC15
+  usecase "UC-16\nВести шины и документы\n<size:10>Сезон шин, страховка, техосмотр</size>" as UC16
+  usecase "UC-17\nПросмотреть календарь работ\n<size:10>12 месяцев вперёд</size>" as UC17
+  usecase "UC-18\nАнализировать расходы\n<size:10>Отчёт и прогноз</size>" as UC18
+  usecase "UC-19\nВыгрузить и загрузить историю\n<size:10>PDF и CSV</size>" as UC19
+
+  usecase "UC-04\nСоздать план ТО по регламенту\n<size:10>Копия регламента</size>" as UC04
+  usecase "UC-06\nРассчитать сроки и статусы\n<size:10>maintenance-core</size>" as UC06
+  usecase "UC-10\nЗакрыть позиции плана\n<size:10>Начать новый цикл</size>" as UC10
+  usecase "UC-11\nПрикрепить вложения\n<size:10>Чеки и заказ-наряды</size>" as UC11
+  usecase "UC-12\nПовторить запись обслуживания\n<size:10>Предзаполненная форма</size>" as UC12
+}
+
+Owner --> UC03
+Owner --> UC05
+Owner --> UC07
+Owner --> UC09
+Owner --> UC08
+Owner --> UC15
+Owner --> UC16
+Owner --> UC17
+Owner --> UC18
+Owner --> UC19
+
+UC03 ..> UC04 : <<include>>
+UC05 ..> UC06 : <<include>>
+UC07 ..> UC06 : <<include>>
+UC09 ..> UC06 : <<include>>
+UC09 <.. UC10 : <<extend>>
+note on link
+  Условие: {отмечена хотя бы
+  одна позиция}
+  Точка расширения:
+  отметка позиций
+end note
+UC09 <.. UC11 : <<extend>>
+note on link
+  Условие: {выбраны файлы}
+  Точка расширения: вложения
+end note
+UC09 <.. UC12 : <<extend>>
+note on link
+  Условие: {выбрана своя
+  прежняя запись}
+  Точка расширения:
+  открытие формы
+end note
+
+@enduml

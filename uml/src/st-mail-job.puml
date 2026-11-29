@@ -1,0 +1,36 @@
+@startuml st-mail-job
+!include _style.iuml
+mainframe state machine **SM-02** Задание на письмо (mail_job)
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+hide empty description
+
+state "Ожидает" as Pending {
+  state "Ждёт попытки" as Waiting
+  Waiting : попытка = n,\nnext_attempt_at
+  state "Отправляется" as Sending
+  Sending : entry / заблокировать строку\n(FOR UPDATE SKIP LOCKED)
+  Sending : do / передать письмо SMTP,\nтаймаут 10 с
+
+  [*] --> Waiting
+  Waiting --> Sending : тик планировщика\n[next_attempt_at ≤ сейчас]
+  Sending --> Waiting : ошибка SMTP [n < 3] /\nn := n + 1, повтор через 1, 5, 25 мин
+}
+state "Отправлено" as Sent
+Sent : entry / метрика\n«писем отправлено» + 1
+state "Ошибка" as Failed
+Failed : entry / запись в журнал,\nметрика «неудачных» + 1
+
+[*] --> Pending : ежедневная проверка /\nсоздать задание со списком переходов
+Sending --> Sent : ответ «250 OK»
+Sending --> Failed : ошибка SMTP [n = 3]
+Sent --> [*] : очистка через 14 дней
+Failed --> [*] : очистка через 14 дней
+
+note bottom of Pending
+  Уведомление на панели создаётся
+  независимо от письма (REQ-REL-002);
+  перезапуск сервера не теряет задание –
+  оно хранится в PostgreSQL (ADR-0003).
+end note
+@enduml

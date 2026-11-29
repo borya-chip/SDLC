@@ -1,0 +1,71 @@
+@startuml seq-save-record
+!include _style.iuml
+mainframe sd **SD-01** Сохранение записи обслуживания (UC-09, UC-10, UC-06)
+skinparam roundCorner 0
+skinparam SequenceLifeLineBorderColor black
+skinparam ParticipantBackgroundColor white
+skinparam SequenceGroupBackgroundColor white
+hide footbox
+
+participant ":ServiceRecordService" as S
+participant ":CarService" as C
+participant "<<транзакция>>\n:Tx" as T
+participant ":ServiceRecordRepository" as R
+participant ":MileageService" as M
+participant ":PlanItemRepository" as P
+participant ":PlanStatusService" as PS
+participant "<<utility>>\nDueDateCalculator" as D
+
+[-> S : save(ownerId, form)
+activate S
+S -> S : validate(form, today)
+alt форма содержит ошибку
+  [<-- S : ValidationException(field, message)
+else форма корректна
+  S -> T : inTransaction(work)
+  activate T
+  T -> C : requireOwned(ownerId, carId)
+  activate C
+  C --> T : car
+  deactivate C
+  create "r:ServiceRecord" as SR
+  T -> SR : <<create>> total = labor + Σ(qty × price)
+  T -> R : saveRecord(r)
+  activate R
+  R --> T : r (id)
+  deactivate R
+  T -> M : record(carId, date, mileage)
+  activate M
+  opt пробег меньше предыдущего или рост > 5000 км/сут
+    M --> T : ValidationException
+    T --> S : откат, исключение
+    [<-- S : ValidationException
+  end
+  M --> T : reading
+  deactivate M
+  loop для каждой отмеченной позиции (UC-10)
+    T -> P : findPlanItem(itemId)
+    activate P
+    P --> T : item
+    deactivate P
+    T -> P : savePlanItem(item.withLastService(date, mileage))
+  end
+  T --> S : r
+  deactivate T
+  S -> PS : statuses(ownerId, carId, today)
+  activate PS
+  loop для каждой включённой позиции
+    PS -> D : forecast(interval, lastService, current, v, today, thresholds)
+    activate D
+    D --> PS : Forecast(dueDate, status)
+    deactivate D
+  end
+  PS --> S : план, отсортированный по статусу
+  deactivate PS
+  [<-- S : SaveResult(record, plan)
+end
+deactivate S
+note over PS, D
+  {пересчёт плана ≤ 1 с} – REQ-PERF-002
+end note
+@enduml

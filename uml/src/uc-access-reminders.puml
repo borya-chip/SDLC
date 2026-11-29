@@ -1,0 +1,30 @@
+@startuml uc-access-reminders
+!include _style.iuml
+skinparam roundCorner 0
+mainframe use case **UCD-02** CarKeeper 1.0 – доступ, администрирование и напоминания
+left to right direction
+
+actor "Гость\n<size:10>Незарегистрированный посетитель:</size>\n<size:10>регистрация и вход</size>" as Guest
+actor "Администратор\n<size:10>Ведёт регламенты ТО</size>\n<size:10>и учётные записи</size>" as Admin
+actor "Время\n<size:10>Планировщик: 08:00 – проверка,</size>\n<size:10>раз в минуту – отправка писем</size>" as Time
+actor "SMTP-сервер\n<size:10>Принимает письма</size>\n<size:10>по STARTTLS, порт 587</size>" as Smtp <<система>>
+
+rectangle "CarKeeper" {
+  usecase "UC-01\nЗарегистрироваться\n<size:10>Учётная запись по e-mail</size>" as UC01
+  usecase "UC-02\nВойти в систему\n<size:10>Блокировка после 5 попыток</size>" as UC02
+  usecase "UC-20\nВести справочник регламентов\n<size:10>Работы и интервалы</size>" as UC20
+  usecase "UC-21\nУправлять учётными записями\n<size:10>Роли, удаление данных</size>" as UC21
+  usecase "UC-13\nПроверить сроки ежедневно\n<size:10>08:00 по времени пользователя</size>" as UC13
+  usecase "UC-14\nОтправить письмо-напоминание\n<size:10>Повторы 1, 5, 25 мин</size>" as UC14
+  usecase "UC-06\nРассчитать сроки и статусы\n<size:10>maintenance-core</size>" as UC06
+}
+
+Guest --> UC01
+Guest --> UC02
+Admin --> UC20
+Admin --> UC21
+Time --> UC13
+Time --> UC14
+UC13 ..> UC06 : <<include>>
+UC14 --> Smtp
+@enduml

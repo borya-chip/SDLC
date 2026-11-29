@@ -1,0 +1,60 @@
+@startuml act-service-record
+!include _style.iuml
+mainframe activity **AD-01** Внесение записи обслуживания (UC-09, UC-10, UC-11, UC-12)
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam SwimlaneBorderColor black
+skinparam ConditionStyle diamond
+skinparam ConditionEndStyle diamond
+
+|Владелец автомобиля|
+start
+if (Повторить прежнюю запись?) then ([да])
+  |CarKeeper|
+  if (Запись принадлежит владельцу?) then ([нет])
+    :Показать «Не найдено» (404);
+    stop
+  else ([да])
+    :Заполнить форму работами,\nрасходниками и стоимостью\nисходной записи (UC-12);
+  endif
+else ([нет])
+  |CarKeeper|
+  :Открыть пустую форму записи;
+endif
+|Владелец автомобиля|
+repeat
+  :Ввести дату, пробег, место,\nработы, расходники, стоимость работ;
+  fork
+    :Отметить выполненные\nпозиции плана (UC-10);
+  fork again
+    :Выбрать файлы чеков (UC-11);
+  end fork
+  if (Нажата кнопка?) then ([«Сохранить»])
+    |CarKeeper|
+    :Проверить поля формы\nи вложения;
+  else ([«Отмена»])
+    |CarKeeper|
+    :Закрыть форму –\nжурнал и план не меняются;
+    stop
+  endif
+backward :Показать ошибки\nрядом с полями;
+repeat while (Есть ошибки?\n[да] – назад к вводу,\n[нет] – к сохранению) is ([да]) not ([нет])
+:Начать транзакцию,\nзаблокировать строку автомобиля;
+:Сохранить запись и расходники,\nитог = работы + Σ(кол-во × цена);
+:Добавить показание пробега;
+if (Показание допустимо?) then ([нет])
+  :Откатить транзакцию;
+  |Владелец автомобиля|
+  :Увидеть ошибку пробега;
+  stop
+else ([да])
+endif
+|CarKeeper|
+:Записать D_last и M_last\nотмеченных позиций;
+:Пересчитать сроки и статусы\n(maintenance-core, UC-06);
+:Зафиксировать транзакцию;
+|Владелец автомобиля|
+:Увидеть запись с итогом\nи обновлённый план;
+stop
+@enduml

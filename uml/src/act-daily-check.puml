@@ -1,0 +1,49 @@
+@startuml act-daily-check
+!include _style.iuml
+mainframe activity **AD-02** Ежедневная проверка и напоминания (UC-13, UC-14)
+skinparam ActivityBackgroundColor white
+skinparam ActivityBorderColor black
+skinparam ActivityDiamondBackgroundColor white
+skinparam SwimlaneBorderColor black
+skinparam ConditionStyle diamond
+skinparam ConditionEndStyle diamond
+
+|Время|
+start
+:08:00 по часовому\nпоясу пользователей;
+|CarKeeper|
+while (Есть непроверенный пакет\nиз 500 автомобилей?) is ([да])
+  :Загрузить позиции и показания пакета\n(архивные автомобили пропустить);
+  :Рассчитать сроки и статусы (UC-06);
+  if (Статус стал «Скоро»\nили «Просрочено»?) then ([да])
+    if (Событие (позиция, цикл, статус)\nуже есть?) then ([нет])
+      :Создать событие и уведомление;
+    else ([да] повтор)
+    endif
+  else ([нет])
+  endif
+  :Сохранить последний статус позиций;
+endwhile ([нет])
+:Записать длительность проверки\nв метрику;
+if (У владельца есть новые события\nи письма включены?) then ([да])
+  :Создать одно задание на письмо\nсо списком переходов;
+else ([нет])
+endif
+|Время|
+:Раз в минуту – запуск отправки;
+|CarKeeper|
+:Выбрать ожидающие задания\n(FOR UPDATE SKIP LOCKED);
+|SMTP-сервер|
+:Принять письмо\nпо STARTTLS;
+|CarKeeper|
+if (Ответ SMTP «250 OK»\nза 10 с?) then ([да])
+  :Отметить «Отправлено»;
+else ([нет])
+  if (Попыток меньше 3?) then ([да])
+    :Назначить повтор\nчерез 1, 5 или 25 мин;
+  else ([нет])
+    :Отметить «Ошибка»,\nзаписать в журнал;
+  endif
+endif
+stop
+@enduml

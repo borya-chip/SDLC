@@ -10,11 +10,16 @@ import by.bsuir.carkeeper.app.garage.MileageReading;
 import by.bsuir.carkeeper.app.garage.MileageRepository;
 import by.bsuir.carkeeper.app.journal.ServiceRecord;
 import by.bsuir.carkeeper.app.journal.ServiceRecordRepository;
+import by.bsuir.carkeeper.app.notify.MailJob;
+import by.bsuir.carkeeper.app.notify.MailJobRepository;
+import by.bsuir.carkeeper.app.notify.Notification;
+import by.bsuir.carkeeper.app.notify.NotificationRepository;
 import by.bsuir.carkeeper.app.plan.PlanItem;
 import by.bsuir.carkeeper.app.plan.PlanItemRepository;
 import by.bsuir.carkeeper.app.plan.RegulationItem;
 import by.bsuir.carkeeper.app.plan.RegulationRepository;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
@@ -25,11 +30,11 @@ import java.util.function.Supplier;
 
 /**
  * Хранилище в памяти с транзакциями «всё или ничего» – для тестов сервисов и демонстрации
- * итерации I. Реализует те же интерфейсы репозиториев, что и будущие репозитории PostgreSQL
+ * итераций I и II. Реализует те же интерфейсы репозиториев, что и будущие репозитории PostgreSQL
  * (схема – db/migration/V1__init.sql). Записи неизменяемы, поэтому снимок – копия карт.
  */
 public class MemoryStore implements Tx, UserRepository, CarRepository, MileageRepository,
-        RegulationRepository, PlanItemRepository, ServiceRecordRepository {
+        RegulationRepository, PlanItemRepository, ServiceRecordRepository, NotificationRepository, MailJobRepository {
 
     private static final class State {
         long seq;
@@ -39,6 +44,8 @@ public class MemoryStore implements Tx, UserRepository, CarRepository, MileageRe
         EnumMap<EngineType, List<RegulationItem>> regulations = new EnumMap<>(EngineType.class);
         TreeMap<Long, PlanItem> planItems = new TreeMap<>();
         TreeMap<Long, ServiceRecord> records = new TreeMap<>();
+        TreeMap<Long, Notification> notifications = new TreeMap<>();
+        TreeMap<Long, MailJob> mailJobs = new TreeMap<>();
 
         State copy() {
             State s = new State();
@@ -49,6 +56,8 @@ public class MemoryStore implements Tx, UserRepository, CarRepository, MileageRe
             s.regulations = new EnumMap<>(regulations);
             s.planItems = new TreeMap<>(planItems);
             s.records = new TreeMap<>(records);
+            s.notifications = new TreeMap<>(notifications);
+            s.mailJobs = new TreeMap<>(mailJobs);
             return s;
         }
     }
@@ -112,6 +121,11 @@ public class MemoryStore implements Tx, UserRepository, CarRepository, MileageRe
     }
 
     @Override
+    public synchronized List<Car> findActiveCars(long afterId, int limit) {
+        return state.cars.tailMap(afterId, false).values().stream().filter(c -> !c.archived()).limit(limit).toList();
+    }
+
+    @Override
     public synchronized MileageReading saveReading(MileageReading reading) {
         MileageReading r = reading.id() == 0 ? reading.withId(nextId()) : reading;
         state.readings.put(r.id(), r);
@@ -167,5 +181,47 @@ public class MemoryStore implements Tx, UserRepository, CarRepository, MileageRe
     public synchronized List<ServiceRecord> findRecords(long carId) {
         return state.records.values().stream().filter(r -> r.carId() == carId)
                 .sorted(Comparator.comparing(ServiceRecord::date).reversed()).toList();
+    }
+
+    @Override
+    public synchronized Optional<Notification> insertNotification(Notification notification) {
+        if (state.notifications.values().stream().anyMatch(n -> n.sameEvent(notification))) {
+            return Optional.empty();
+        }
+        return Optional.of(saveNotification(notification));
+    }
+
+    @Override
+    public synchronized Notification saveNotification(Notification notification) {
+        Notification n = notification.id() == 0 ? notification.withId(nextId()) : notification;
+        state.notifications.put(n.id(), n);
+        return n;
+    }
+
+    @Override
+    public synchronized Optional<Notification> findNotification(long id) {
+        return Optional.ofNullable(state.notifications.get(id));
+    }
+
+    @Override
+    public synchronized List<Notification> findNotifications(long userId) {
+        return state.notifications.descendingMap().values().stream().filter(n -> n.userId() == userId).toList();
+    }
+
+    @Override
+    public synchronized MailJob saveMailJob(MailJob job) {
+        MailJob j = job.id() == 0 ? job.withId(nextId()) : job;
+        state.mailJobs.put(j.id(), j);
+        return j;
+    }
+
+    @Override
+    public synchronized List<MailJob> findDueMailJobs(Instant now) {
+        return state.mailJobs.values().stream().filter(j -> j.isDue(now)).toList();
+    }
+
+    @Override
+    public synchronized List<MailJob> findMailJobs(long userId) {
+        return state.mailJobs.values().stream().filter(j -> j.userId() == userId).toList();
     }
 }

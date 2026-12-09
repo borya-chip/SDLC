@@ -9,6 +9,8 @@ import by.bsuir.carkeeper.app.garage.CarService;
 import by.bsuir.carkeeper.app.garage.EngineType;
 import by.bsuir.carkeeper.app.garage.MileageService;
 import by.bsuir.carkeeper.app.journal.ServiceRecordService;
+import by.bsuir.carkeeper.app.notify.NotificationService;
+import by.bsuir.carkeeper.app.notify.ReminderScheduler;
 import by.bsuir.carkeeper.app.plan.DefaultRegulation;
 import by.bsuir.carkeeper.app.plan.PlanService;
 import by.bsuir.carkeeper.app.plan.PlanStatusService;
@@ -37,6 +39,8 @@ final class Fixture {
     final PlanStatusService statuses = new PlanStatusService(cars, store, store, store);
     final ServiceRecordService journal = new ServiceRecordService(cars, mileage, store, store, statuses, store, clock);
     final RegulationService regulations = new RegulationService(store);
+    final NotificationService notifications = new NotificationService(store, store);
+    final ReminderScheduler reminders = new ReminderScheduler(store, store, statuses, store, store, store, store, clock);
 
     Fixture() {
         store.saveRegulation(EngineType.PETROL, DefaultRegulation.petrol());

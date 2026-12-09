@@ -13,4 +13,9 @@ public record UserAccount(long id, String email, String passwordHash, Role role,
     public UserAccount withThresholds(Thresholds newThresholds) {
         return new UserAccount(id, email, passwordHash, role, newThresholds, mailEnabled);
     }
+
+    /** Отключение писем-напоминаний (REQ-FUNC-011): уведомления на панели остаются. */
+    public UserAccount withMailEnabled(boolean enabled) {
+        return new UserAccount(id, email, passwordHash, role, thresholds, enabled);
+    }
 }

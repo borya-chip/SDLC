@@ -12,7 +12,7 @@
 
     <artifactId>carkeeper-app</artifactId>
     <name>CarKeeper app</name>
-    <description>Сервисы модулей «Доступ», «Автомобили», «План ТО», «Журнал» (итерация I) и миграции схемы PostgreSQL</description>
+    <description>Сервисы модулей «Доступ», «Автомобили», «План ТО», «Журнал» (итерация I), «Уведомления» (итерация II) и миграции схемы PostgreSQL</description>
 
     <dependencies>
         <dependency>

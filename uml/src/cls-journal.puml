@@ -1,0 +1,115 @@
+@startuml cls-journal
+!include _style-structure.iuml
+mainframe class **CD-01** Журнал обслуживания (by.bsuir.carkeeper.app.journal, итерация I)
+
+class "store::MemoryStore" as Store {
+  - state: State
+  - depth: int
+  + /inTransaction<T>(work: Supplier<T>): T
+  + /saveRecord(record: ServiceRecord): ServiceRecord
+  + /findRecord(id: long): Optional<ServiceRecord>
+  + /findRecords(carId: long): List<ServiceRecord>
+  + /savePlanItem(item: PlanItem): PlanItem
+  + /findPlanItem(id: long): Optional<PlanItem>
+  + /findPlanItems(carId: long): List<PlanItem>
+}
+note right of Store
+  Реализует также UserRepository, CarRepository,
+  MileageRepository, RegulationRepository,
+  NotificationRepository, MailJobRepository
+end note
+
+interface "common::Tx" as Tx <<interface>> {
+  + inTransaction<T>(work: Supplier<T>): T
+}
+interface "ServiceRecordRepository" as SRR <<interface>> {
+  + saveRecord(record: ServiceRecord): ServiceRecord
+  + findRecord(id: long): Optional<ServiceRecord>
+  + findRecords(carId: long): List<ServiceRecord>
+}
+interface "plan::PlanItemRepository" as PIR <<interface>> {
+  + savePlanItem(item: PlanItem): PlanItem
+  + findPlanItem(id: long): Optional<PlanItem>
+  + findPlanItems(carId: long): List<PlanItem>
+}
+
+class "ServiceRecordService" as Svc {
+  {static} ~ SELF_SERVICE: String = "своими силами" {readOnly}
+  + <<create>> ServiceRecordService(cars: CarService, mileage: MileageService, records: ServiceRecordRepository,\n    items: PlanItemRepository, statuses: PlanStatusService, tx: Tx, clock: Clock)
+  + save(ownerId: long, form: RecordForm): SaveResult
+  + journal(ownerId: long, carId: long): List<ServiceRecord>
+  {static} ~ total(laborCost: BigDecimal, parts: List<RecordPart>): BigDecimal
+  {static} ~ validate(f: RecordForm, today: LocalDate)
+  {static} - place(place: String): String
+  {static} - closed(ids: Set<Long>): Set<Long>
+}
+class "SaveResult" as SaveResult <<record>> {
+  - record: ServiceRecord
+  - plan: List<PlanItemView>
+}
+abstract class "java.time::Clock" as Clock <<lib>> {
+  + instant(): Instant
+  + getZone(): ZoneId
+}
+class "plan::PlanStatusService" as PSS {
+  + statuses(ownerId: long, carId: long, today: LocalDate): List<PlanItemView>
+}
+class "garage::CarService" as Cars {
+  + requireOwned(ownerId: long, carId: long): Car
+}
+class "garage::MileageService" as Mil {
+  + record(carId: long, date: LocalDate, mileage: int): MileageReading
+}
+class "RecordForm" as Form <<record>> {
+  - carId: long
+  - date: LocalDate
+  - mileage: int
+  - place: String
+  - works: List<String>
+  - laborCost: BigDecimal
+  - comment: String
+  - closedItems: Set<Long>
+}
+class "ServiceRecord" as Rec <<record>> {
+  - id: long
+  - carId: long
+  - date: LocalDate
+  - mileage: int
+  - place: String
+  - works: List<String>
+  - laborCost: BigDecimal
+  - comment: String
+  - total: BigDecimal
+  + withId(newId: long): ServiceRecord
+}
+class "RecordPart" as Part <<record>> {
+  - name: String
+  - maker: String
+  - article: String
+  - quantity: BigDecimal
+  - price: BigDecimal
+  + cost(): BigDecimal
+}
+class "by.bsuir.carkeeper.core::Reading" as Reading <<lib>> {
+  - date: LocalDate
+  - mileage: int
+  {static} + of(date: LocalDate, mileage: int): Reading
+}
+
+Store ..|> Tx
+Store ..|> SRR
+Store ..|> PIR
+Svc o-up-> "- tx" Tx
+Svc o-up-> "- records" SRR
+Svc o-up-> "- items" PIR
+Svc o-right-> "- clock" Clock
+Svc o--> "- statuses" PSS
+Svc o--> "- cars" Cars
+Svc o--> "- mileage" Mil
+Svc +-left- SaveResult
+Svc ..> Form : <<use>>
+Svc ..> Rec : <<create>>
+Svc ..> Reading : <<use>>
+Rec *--> "- parts 0..*" Part
+Form o--> "- parts 0..*" Part
+@enduml

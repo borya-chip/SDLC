@@ -1,0 +1,29 @@
+@startuml dep-artifacts
+!include _style-structure.iuml
+mainframe dep **DD-01** Артефакты CarKeeper и манифестация компонентов
+skinparam nodesep 120
+skinparam ranksep 60
+
+artifact "carkeeper-app.jar" <<artifact>> as Jar {
+  folder "BOOT-INF" <<folder>> as Boot {
+    artifact "classpath.idx" <<file>> as Idx
+    folder "classes" <<folder>> as Classes {
+      artifact "V1__init.sql" <<file>> as Sql
+    }
+    folder "lib" <<folder>> as Lib {
+      artifact "maintenance-core.jar" <<library>> as CoreJar
+      artifact "jbcrypt-0.4.jar" as Bcrypt
+    }
+  }
+}
+
+() "ServiceRecordService" as I_SRS
+component "carkeeper-app" <<component>> as App
+component "maintenance-core" <<component>> as Core
+
+Classes ..> App : <<manifest>>
+CoreJar ..> Core : <<manifest>>
+I_SRS -right- App
+App -[hidden]right- Core
+Core -0)- App : DueDateCalculator
+@enduml

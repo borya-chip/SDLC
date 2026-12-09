@@ -29,7 +29,7 @@ public class PlanService {
     /** Копия регламента: последующие изменения регламента план не меняют (REQ-FUNC-005). */
     public List<PlanItem> createFromRegulation(Car car) {
         return regulations.findRegulation(car.engine()).stream()
-                .map(r -> items.savePlanItem(new PlanItem(0, car.id(), r.work(), r.category(), r.interval(), null, false)))
+                .map(r -> items.savePlanItem(PlanItem.create(car.id(), r.work(), r.category(), r.interval())))
                 .toList();
     }
 
@@ -47,7 +47,7 @@ public class PlanService {
         if (work == null || work.isBlank()) {
             throw new ValidationException("work", "Укажите название работы");
         }
-        return items.savePlanItem(new PlanItem(0, carId, work.trim(), category, interval(km, months), null, false));
+        return items.savePlanItem(PlanItem.create(carId, work.trim(), category, interval(km, months)));
     }
 
     /** Данные последнего выполнения для автомобиля, добавленного не новым. */

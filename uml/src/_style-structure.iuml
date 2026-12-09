@@ -1,0 +1,38 @@
+' Общее оформление структурных диаграмм (ADR-0007): классы, компоненты, развёртывание; раскладка Graphviz (dot)
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 12
+skinparam ArrowColor black
+skinparam roundCorner 0
+skinparam NoteBackgroundColor white
+skinparam NoteBorderColor black
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor white
+  BorderColor black
+  FontStyle bold
+}
+skinparam class<<lib>> {
+  BackgroundColor #E3F3F4
+}
+hide <<lib>> stereotype
+hide circle
+hide empty members
+skinparam componentStyle uml2
+skinparam component {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam artifact {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam folder {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam interface {
+  BackgroundColor white
+  BorderColor black
+}

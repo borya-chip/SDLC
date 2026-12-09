@@ -1,0 +1,72 @@
+@startuml seq-reminders
+!include _style.iuml
+mainframe sd **SD-02** Ежедневная проверка и отправка письма (UC-13, UC-14)
+skinparam roundCorner 0
+skinparam SequenceLifeLineBorderColor black
+skinparam ParticipantBackgroundColor white
+skinparam SequenceGroupBackgroundColor white
+hide footbox
+
+actor "Время" as Time
+participant ":ReminderScheduler" as RS
+participant ":PlanStatusService" as PS
+participant "<<база данных>>\n:PostgreSQL" as DB
+participant ":MailDispatcher" as MD
+participant "<<система>>\n:SMTP-сервер" as SMTP
+
+Time -> RS : 08:00 dailyCheck()
+activate RS
+loop пока есть непроверенный пакет из 500 автомобилей
+  create "b:CheckBatch" as B
+  RS -> B : <<create>>(carIds)
+  activate B
+  B -> PS : statuses(car, today) для каждого автомобиля
+  activate PS
+  ref over PS, DB : Рассчитать сроки и статусы (UC-06)
+  PS --> B : позиции с новым статусом
+  deactivate PS
+  loop для каждой позиции, ставшей «Скоро» или «Просрочено»
+    B -> DB : INSERT notification … ON CONFLICT DO NOTHING
+    activate DB
+    DB --> B : 1 или 0 строк
+    deactivate DB
+  end
+  B -> DB : UPDATE plan_item SET last_status
+  B --> RS : новые события по владельцам
+  deactivate B
+  destroy B
+end
+opt у владельца есть новые события и письма включены
+  RS -> DB : INSERT mail_job (state = PENDING)
+end
+RS -> RS : метрика длительности проверки
+deactivate RS
+note right of RS
+  {проверка 10 000 автомобилей ≤ 10 мин}
+  REQ-PERF-004
+end note
+
+Time -> MD : каждую минуту dispatch()
+activate MD
+MD -> DB : SELECT … FOR UPDATE SKIP LOCKED
+activate DB
+DB --> MD : задания, срок попытки которых наступил
+deactivate DB
+loop для каждого задания
+  MD ->> SMTP : send(письмо), STARTTLS
+  activate SMTP
+  alt ответ «250 OK» за 10 с
+    SMTP -->> MD : 250 OK
+    MD -> DB : UPDATE mail_job SET state = SENT
+  else ошибка или таймаут, повторов < 3
+    SMTP -->> MD : ошибка
+    MD -> DB : attempts + 1, next_attempt_at + 1 / 5 / 25 мин
+  else ошибка, повторов = 3
+    SMTP -->> MD : ошибка
+    MD -> DB : UPDATE mail_job SET state = FAILED
+    MD -> MD : запись в журнал, метрика неудачных
+  end
+  deactivate SMTP
+end
+deactivate MD
+@enduml

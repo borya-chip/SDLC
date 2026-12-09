@@ -1,0 +1,41 @@
+@startuml st-plan-item
+!include _style.iuml
+mainframe state machine **SM-01** Позиция плана ТО (PlanItem, MaintenanceStatus)
+skinparam StateBackgroundColor white
+skinparam StateBorderColor black
+hide empty description
+
+state "Включена" as Enabled {
+  state "В норме" as Ok
+  Ok : entry / начать цикл обслуживания
+  state "Скоро" as Soon
+  Soon : entry / событие «Скоро»,\nзадание на письмо
+  state "Просрочено" as Overdue
+  Overdue : entry / событие «Просрочено»,\nзадание на письмо
+
+  [*] --> Ok
+  Ok --> Soon : пересчёт [осталось ≤ порога км\nили ≤ порога дней]
+  Ok --> Overdue : пересчёт [M_cur ≥ M_next\nили сегодня ≥ D_next]
+  Soon --> Overdue : пересчёт [M_cur ≥ M_next\nили сегодня ≥ D_next]
+  Soon --> Ok : изменён интервал или порог\n[запас больше порогов]
+  Overdue --> Soon : изменён интервал\n[срок не наступил]
+}
+state "Отключена" as Disabled
+Disabled : расчёт не выполняется,\nнапоминаний нет
+
+[*] --> Enabled : добавлен автомобиль /\nкопия работы регламента
+Enabled --> Ok : закрыта записью журнала /\nD_last, M_last из записи
+Enabled --> Disabled : владелец отключил
+Disabled --> Enabled[H] : владелец включил /\nпересчёт статуса
+Enabled --> [*] : удалена\nучётная запись
+Disabled --> [*] : удалена\nучётная запись
+
+note right of Enabled
+  Статус не хранится:
+  вычисляется при чтении
+  (maintenance-core, ADR-0005).
+  Ежедневная проверка (UC-13)
+  сравнивает его с last_status –
+  так обнаруживается событие.
+end note
+@enduml

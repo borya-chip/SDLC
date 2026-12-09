@@ -1,0 +1,73 @@
+@startuml cmp-app
+!include _style-structure.iuml
+mainframe cmp **CMP-01** Компоненты CarKeeper (итерации I и II)
+left to right direction
+skinparam nodesep 40
+skinparam ranksep 60
+
+() "ServiceRecordService" as I_SRS
+() "PlanStatusService" as I_PSS
+() "NotificationService" as I_NS
+
+component "carkeeper-app" <<subsystem>> as App {
+  portin " " as aIn1
+  portin " " as aIn2
+  portin " " as aIn3
+  component ":Журнал" as Journal
+  component ":План ТО" as Plan
+  component ":Уведомления" as Notify
+  portout " " as aOut1
+  portout " " as aOut2
+  portout " " as aOut3
+  portout " " as aOut4
+}
+
+() "ServiceRecordRepository" as I_SRR
+() "DueDateCalculator" as I_DDC
+() "NotificationRepository" as I_NR
+label "MailSender" as I_MS
+
+component "maintenance-core" <<subsystem>> as Core {
+  portin " " as cIn
+  component ":StatusResolver" as SR
+  component ":DueDateCalculator" as DDC
+}
+
+component "Хранилище" <<subsystem>> as Store {
+  portin " " as sIn1
+  portin " " as sIn2
+  component ":MemoryStore" as Mem
+}
+I_SRS -- aIn1
+I_PSS -- aIn2
+I_NS -- aIn3
+aIn1 --> Journal
+aIn2 --> Plan
+aIn3 --> Notify
+Journal --> aOut1
+Notify --> aOut3
+Notify --> aOut4
+Plan --> aOut2
+Plan -0)- Journal : PlanStatusService
+Plan -0)- Notify : PlanStatusService
+
+aOut1 ..> I_SRR : <<use>>
+aOut3 ..> I_NR : <<use>>
+aOut4 --( I_MS
+aOut2 ..> I_DDC : <<use>>
+I_SRR -- sIn1
+I_NR -- sIn2
+sIn1 --> Mem
+sIn2 --> Mem
+I_DDC -- cIn
+cIn --> DDC
+SR -0)- DDC : StatusResolver
+
+note right of Mem
+  Остальные интерфейсы хранилища –
+  UserRepository, CarRepository,
+  PlanItemRepository, MailJobRepository, Tx –
+  подключаются так же; в приложении –
+  репозитории JDBC (PostgreSQL 16).
+end note
+@enduml

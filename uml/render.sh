@@ -1,12 +1,18 @@
 #!/usr/bin/env bash
 # Пересобрать все диаграммы: PNG (uml/img – для SDD и GitHub) и векторные PDF (uml/pdf – для печати).
 # Нужны Java 17+ и Maven (или переменная MVN с путём к mvn); для PDF – Google Chrome или Chromium.
+# Поведение (ЛР5) – раскладка smetana; структура (ЛР6) – раскладка Graphviz (ADR-0007): нужна программа dot.
 set -euo pipefail
 cd "$(dirname "$0")"
 VER=1.2024.8
 JAR="$HOME/.m2/repository/net/sourceforge/plantuml/plantuml/$VER/plantuml-$VER.jar"
 MVN="${MVN:-mvn}"
 [ -f "$JAR" ] || "$MVN" -q dependency:get -Dartifact=net.sourceforge.plantuml:plantuml:$VER
+if [ -z "${GRAPHVIZ_DOT:-}" ]; then
+  GRAPHVIZ_DOT=$(command -v dot || true)
+  [ -n "$GRAPHVIZ_DOT" ] || { echo "Graphviz не найден: brew install graphviz или apt install graphviz"; exit 1; }
+  export GRAPHVIZ_DOT
+fi
 java -Djava.awt.headless=true -jar "$JAR" -charset UTF-8 -tpng -o ../img src/[a-z]*.puml
 
 CHROME=""
